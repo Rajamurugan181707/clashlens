@@ -1,5 +1,9 @@
 // Colour-vision engine: colour science, CVD simulation, Bayesian observer model,
 // chart colour extraction and palette repair. Runs in the browser and in Node.
+// Screening and design aid only -- not a medical diagnosis.
+
+export const VERSION = "1.1.0";
+export const POOL_SEED = 7;
 
 // ---------------------------------------------------------------- colour maths
 export const toLin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -68,18 +72,71 @@ export function dE00([L1, a1, b1], [L2, a2, b2]) {
 
 // ---------------------------------------------------------------- CVD simulation
 // Machado, Oliveira & Fernandes (2009), severity 1.0 matrices, linear RGB.
-// Partial severities: linear blend with identity (a close, widely used approximation).
+// Partial severities: linear blend between the identity and the severity-1.0
+// matrix. NOTE: Machado et al. publish matrices at 0.1 severity steps and
+// interpolate between neighbouring tables; our identity-to-full blend is a
+// simplification of that (TODO: replace with the published 0.1-step tables,
+// copied from the paper's supplementary data, not from memory).
 export const TYPES = ["protan", "deutan", "tritan"];
-export const TYPE_LABEL = { normal: "Typical colour vision", protan: "Protan (red-weak)", deutan: "Deutan (green-weak)", tritan: "Tritan (blue-weak)" };
+export const TYPE_LABEL = { normal: "Typical colour vision", protan: "Protan (red-weak)", deutan: "Deutan (green-weak)",
+  tritan: "Tritan (blue-weak)", mono: "Possible monochromacy" };
 const MACHADO = {
   protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
   deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
   tritan: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
 };
+const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+// Monochromacy (achromatopsia): every colour collapses to its luminance (Rec.709 Y).
+const MONO = [0, 1, 2].map(() => [0.2126729, 0.7151522, 0.0721750]);
 export function cvdMatrix(type, sev) {
-  if (type === "normal" || sev <= 0) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  if (type === "normal" || sev <= 0) return I3.map(r => [...r]);
+  if (type === "mono") return MONO.map(r => [...r]);
   const M = MACHADO[type];
   return M.map((row, i) => row.map((v, j) => sev * v + (1 - sev) * (i === j ? 1 : 0)));
+}
+
+// Screening label: strength >= 0.9 behaves like dichromacy (-opia), lower like
+// anomalous trichromacy (-omaly). A screening estimate only; an anomaloscope is
+// needed to tell the two apart clinically.
+export function cvdClass(type, sev) {
+  if (type === "normal") return "typical";
+  if (type === "mono") return "monochromacy (not confirmable here)";
+  const opia = { protan: "protanopia", deutan: "deuteranopia", tritan: "tritanopia" }[type];
+  const omaly = { protan: "protanomaly", deutan: "deuteranomaly", tritan: "tritanomaly" }[type];
+  return sev >= 0.9 ? `${opia}-like (dichromacy range)` : `${omaly}-like (anomalous trichromacy range)`;
+}
+
+// Second, independent dichromacy model used ONLY to validate the test under
+// model mismatch: the single-plane LMS projection of Vienot, Brettel & Mollon
+// (1999). RGB->LMS uses the matrix given in that paper. The projection plane for
+// protan/deutan passes through black, the display white and the blue primary (as
+// in the paper); the paper does not cover tritanopia, so for tritan we use the
+// plane through black, white and the red primary (our extension, unvalidated).
+const RGB2LMS = [[17.8824, 43.5161, 4.11935], [3.45565, 27.1554, 3.86714], [0.0299566, 0.184309, 1.46709]];
+export function inv3(m) {
+  const [[a, b, c], [d, e, f], [g, h, i]] = m;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+          [B / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+          [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+}
+export const matMul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+export function vienotMatrix(type, sev = 1) {
+  if (type === "normal" || sev <= 0) return I3.map(r => [...r]);
+  if (type === "mono") return MONO.map(r => [...r]);
+  const lms = v => RGB2LMS.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const W = lms([1, 1, 1]), A = lms(type === "tritan" ? [1, 0, 0] : [0, 0, 1]);
+  const lost = { protan: 0, deutan: 1, tritan: 2 }[type];
+  const keep = [0, 1, 2].filter(k => k !== lost);
+  // solve lost = x*keep0 + y*keep1 through W and A
+  const det = W[keep[0]] * A[keep[1]] - W[keep[1]] * A[keep[0]];
+  const x = (W[lost] * A[keep[1]] - W[keep[1]] * A[lost]) / det;
+  const y = (W[keep[0]] * A[lost] - W[lost] * A[keep[0]]) / det;
+  const P = I3.map(r => [...r]);
+  P[lost] = [0, 0, 0]; P[lost][keep[0]] = x; P[lost][keep[1]] = y;
+  const full = matMul(inv3(RGB2LMS), matMul(P, RGB2LMS));
+  return full.map((row, i) => row.map((v, j) => sev * v + (1 - sev) * (i === j ? 1 : 0)));
 }
 export const mul = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
 export const simLin = (lin, M) => mul(M, lin).map(clamp01);
@@ -97,13 +154,19 @@ export function confusionDir(type) {
 // ---------------------------------------------------------------- observer model
 // Hypothesis = (type, severity, threshold). Probability of picking the odd patch:
 //   P = g + (1 - g - lapse) * (1 - exp(-(dE/theta)^beta))
+// With lightness jitter on, squares differ randomly in L*, so only the chromatic
+// part of the difference (dE00 with L* equalised) is informative.
 export const SEVS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
 export const THETAS = [1.5, 2.5, 4, 6];
 export const MODEL = { guess: 0.1, lapse: 0.03, beta: 2 };
+export const JITTER_L = 3;                    // +/- L* units per square
+
+export const dE00chroma = (a, b) => dE00([50, a[1], a[2]], [50, b[1], b[2]]);
 
 export function visionStates() {
   const s = [{ type: "normal", sev: 0 }];
   for (const t of TYPES) for (const v of SEVS) s.push({ type: t, sev: v });
+  s.push({ type: "mono", sev: 1 });
   return s.map(x => ({ ...x, M: cvdMatrix(x.type, x.sev) }));
 }
 export function hypotheses(states) {
@@ -163,25 +226,39 @@ export function stimulusPool(seed = 7) {
 }
 
 // Precompute P(correct) for every stimulus x hypothesis.
-export function likelihoodTable(pool, states, H) {
+export function likelihoodTable(pool, states, H, { chromatic = false, model = MODEL } = {}) {
+  const d = chromatic ? dE00chroma : dE00;
   return pool.map(st => {
-    const dEs = states.map(s => dE00(simLab(st.ref, s.M), simLab(st.test, s.M)));
-    return Float64Array.from(H.map(h => pCorrect(dEs[h.si], h.theta)));
+    const dEs = states.map(s => d(simLab(st.ref, s.M), simLab(st.test, s.M)));
+    return Float64Array.from(H.map(h => pCorrect(dEs[h.si], h.theta, model)));
   });
 }
 
+// Prior: half the mass on typical vision (most people who take a check have it),
+// monochromacy very rare, the rest spread over the CVD states.
+export function prior(states, H) {
+  const pState = states.map(s => (s.type === "normal" ? 0.5 : s.type === "mono" ? 0.002 : 0.498 / (states.length - 2)));
+  return Float64Array.from(H.map(h => pState[h.si] / THETAS.length));
+}
+
 export class AdaptiveTest {
-  constructor(seed = 7) {
-    this.states = visionStates();
-    this.H = hypotheses(this.states);
-    this.pool = stimulusPool(seed);
-    this.P = likelihoodTable(this.pool, this.states, this.H);
-    // prior: half the mass on typical vision (people usually take the test to check)
-    const nS = this.states.length;
-    this.post = Float64Array.from(this.H.map(h => (h.si === 0 ? 0.5 : 0.5 / (nS - 1)) / THETAS.length));
+  // opts: { seed, chromatic (lightness jitter on), model (guess/lapse/beta), tables }
+  constructor(opts = {}) {
+    if (typeof opts === "number") opts = { seed: opts };
+    const { seed = POOL_SEED, chromatic = true, model = MODEL, tables = null } = opts;
+    this.opts = { seed, chromatic, model };
+    if (tables) Object.assign(this, tables);
+    else {
+      this.states = visionStates();
+      this.H = hypotheses(this.states);
+      this.pool = stimulusPool(seed);
+      this.P = likelihoodTable(this.pool, this.states, this.H, { chromatic, model });
+    }
+    this.post = prior(this.states, this.H);
     this.used = new Set();
     this.history = [];
   }
+  tables() { return { states: this.states, H: this.H, pool: this.pool, P: this.P }; }
   stateMarginal(post = this.post) {
     const m = new Float64Array(this.states.length);
     this.H.forEach((h, i) => (m[h.si] += post[i]));
@@ -212,14 +289,25 @@ export class AdaptiveTest {
     for (let j = 0; j < L.length; j++) { this.post[j] *= correct ? L[j] : 1 - L[j]; z += this.post[j]; }
     for (let j = 0; j < L.length; j++) this.post[j] /= z;
   }
+  // Top type, posterior-mean strength, 80 % credible strength range, type probabilities.
   estimate() {
     const m = this.stateMarginal();
-    const typeP = { normal: m[0], protan: 0, deutan: 0, tritan: 0 };
-    const sevMean = { protan: 0, deutan: 0, tritan: 0 };
-    this.states.forEach((s, i) => { if (s.type !== "normal") { typeP[s.type] += m[i]; sevMean[s.type] += m[i] * s.sev; } });
+    const typeP = { normal: 0, protan: 0, deutan: 0, tritan: 0, mono: 0 };
+    this.states.forEach((s, i) => (typeP[s.type] += m[i]));
     const type = Object.keys(typeP).reduce((a, b) => (typeP[a] >= typeP[b] ? a : b));
-    const sev = type === "normal" ? 0 : sevMean[type] / typeP[type];
-    return { type, sev, typeP, confidence: typeP[type] };
+    let sev = 0, sevLo = 0, sevHi = 0;
+    if (type === "mono") { sev = sevLo = sevHi = 1; }
+    else if (type !== "normal") {
+      const idx = this.states.map((s, i) => i).filter(i => this.states[i].type === type);
+      const z = idx.reduce((a, i) => a + m[i], 0);
+      sev = idx.reduce((a, i) => a + m[i] * this.states[i].sev, 0) / z;
+      let c = 0; sevLo = null;
+      for (const i of idx) { c += m[i] / z; if (sevLo === null && c >= 0.1) sevLo = this.states[i].sev; if (c >= 0.9) { sevHi = this.states[i].sev; break; } }
+      if (!sevHi) sevHi = 1;
+    }
+    // chance that the person has any CVD at all (used for "can't be excluded" wording)
+    const pAnyCvd = 1 - typeP.normal;
+    return { type, sev, sevLo, sevHi, typeP, confidence: typeP[type], pAnyCvd, cls: cvdClass(type, sev) };
   }
 }
 
@@ -262,18 +350,30 @@ export function mergeClusters(cl, tol = 6) {
 export const chroma = lab => Math.hypot(lab[1], lab[2]);
 
 // Pairwise readability of data colours for a viewer matrix M.
+// Thresholds are HEURISTICS, not standards: CIEDE2000 is built so that about 1
+// unit is a just-noticeable difference for large side-by-side patches; chart
+// series must be told apart at a glance, often as thin lines, so we use 6 ("look
+// the same") and 12 ("hard to tell apart"). Small elements (thin lines, small
+// markers, legend swatches) need larger differences (Stone, Szafir & Setlur 2014,
+// "An engineering model for color difference as a function of size"); we apply a
+// heuristic 1.5x multiplier for them. TODO: calibrate both in the user study.
 export const RISK = { same: 6, hard: 12 };
-export function auditColours(colours, M) {
+export const RISK_SMALL = { same: 9, hard: 18 };
+export const LEVEL = { same: "look the same", hard: "hard to tell apart", clear: "clear" };
+export function pairThreshold(smallA, smallB) { return smallA || smallB ? RISK_SMALL : RISK; }
+export function auditColours(colours, M, small = []) {
   const sim = colours.map(c => simLab(c, M));
   const pairs = [];
   for (let i = 0; i < colours.length; i++) for (let j = i + 1; j < colours.length; j++) {
     const d = dE00(sim[i], sim[j]);
-    pairs.push({ i, j, dE: d, level: d < RISK.same ? "look the same" : d < RISK.hard ? "hard to tell apart" : "clear" });
+    const th = pairThreshold(small[i], small[j]);
+    pairs.push({ i, j, dE: d, th, small: !!(small[i] || small[j]),
+                 level: d < th.same ? LEVEL.same : d < th.hard ? LEVEL.hard : LEVEL.clear });
   }
   const worst = pairs.length ? Math.min(...pairs.map(p => p.dE)) : Infinity;
-  const ok = pairs.filter(p => p.level === "clear").length;
-  const score = pairs.length ? Math.round(100 * pairs.reduce((s, p) => s + Math.min(1, p.dE / 20), 0) / pairs.length) : 100;
-  return { pairs, worst, score, ok, n: pairs.length, sim };
+  const ok = pairs.filter(p => p.level === LEVEL.clear).length;
+  const score = pairs.length ? Math.round(100 * pairs.reduce((s, p) => s + Math.min(1, p.dE / (p.th.hard * 5 / 3)), 0) / pairs.length) : 100;
+  return { pairs, worst, score, ok, n: pairs.length, sim, risky: pairs.length - ok };
 }
 
 // Candidate colours spread across the sRGB gamut.
@@ -288,35 +388,78 @@ export function candidates() {
   return _cand;
 }
 
-// Greedy repair: keep the biggest data colour, re-pick the others to maximise the
-// smallest difference as seen by BOTH the viewer and typical vision, while
-// staying close to the original hue where possible and away from fixed colours.
-export function repairPalette(colours, M, fixed = []) {
+// Greedy repair: keep colours that are already clear, re-pick the others to
+// maximise the smallest difference as seen by BOTH the viewer and typical vision,
+// staying close to the original where possible and away from fixed colours
+// (background, greys). Both the viewer's and typical-vision differences include
+// lightness, so lightness contrast is used as a cue (and kept for typical vision).
+export function repairPalette(colours, M, fixed = [], small = []) {
   const cand = candidates();
   const simC = cand.map(c => simLab(c, M));
-  const chosen = [], chosenSim = [];
+  const chosen = [], chosenSim = [], chosenSmall = [];
   const fixedSim = fixed.map(f => simLab(f, M));
-  const order = colours.map((_, i) => i);
   const out = new Array(colours.length);
-  order.forEach((ci, k) => {
-    let best = null, bestS = -Infinity;
+  colours.forEach((orig, ci) => {
+    const origSim = simLab(orig, M);
+    let origOk = true;
+    for (let q = 0; q < chosen.length; q++) {
+      const th = pairThreshold(small[ci], chosenSmall[q]);
+      if (dE00(origSim, chosenSim[q]) < th.hard || dE00(orig, chosen[q]) < th.hard) origOk = false;
+    }
+    for (let q = 0; q < fixed.length; q++) if (dE00(origSim, fixedSim[q]) < RISK.hard) origOk = false;
+    if (origOk) { out[ci] = orig; chosen.push(orig); chosenSim.push(origSim); chosenSmall.push(!!small[ci]); return; }
+    let best = 0, bestS = -Infinity;
     cand.forEach((c, j) => {
-      let minD = Infinity;
+      let minD = 50;
       for (let q = 0; q < chosen.length; q++) minD = Math.min(minD, dE00(simC[j], chosenSim[q]), dE00(c, chosen[q]));
-      for (let q = 0; q < fixed.length; q++) minD = Math.min(minD, dE00(simC[j], fixedSim[q]) * 1.0, dE00(c, fixed[q]));
-      if (!chosen.length && !fixed.length) minD = 50;
-      const stay = dE00(c, colours[ci]);
-      const s = Math.min(minD, 45) - 0.25 * stay;
+      for (let q = 0; q < fixed.length; q++) minD = Math.min(minD, dE00(simC[j], fixedSim[q]), dE00(c, fixed[q]));
+      const s = Math.min(minD, 45) - 0.25 * dE00(c, orig);
       if (s > bestS) { bestS = s; best = j; }
     });
-    // keep the original if it is already clearly distinct
-    const orig = colours[ci], origSim = simLab(orig, M);
-    let origMin = Infinity;
-    for (let q = 0; q < chosen.length; q++) origMin = Math.min(origMin, dE00(origSim, chosenSim[q]), dE00(orig, chosen[q]));
-    for (let q = 0; q < fixed.length; q++) origMin = Math.min(origMin, dE00(origSim, fixedSim[q]));
-    const keep = origMin >= RISK.hard;   // already clear for this viewer: leave it alone
-    const pick = keep ? orig : cand[best];
-    out[ci] = pick; chosen.push(pick); chosenSim.push(simLab(pick, M));
+    out[ci] = cand[best]; chosen.push(cand[best]); chosenSim.push(simC[best]); chosenSmall.push(!!small[ci]);
   });
   return out;
+}
+
+// Generate N colours that stay apart for the viewer AND typical vision, and stand
+// out from the background. Greedy max-min over the candidate grid; deterministic.
+export function generatePalette(n, M, background = [12, 0, -2], { small = true } = {}) {
+  const cand = candidates();
+  const simC = cand.map(c => simLab(c, M));
+  const bgSim = simLab(background, M);
+  const picked = [];
+  const score = j => {
+    let m = Math.min(dE00(simC[j], bgSim), dE00(cand[j], background));
+    for (const p of picked) m = Math.min(m, dE00(simC[j], simC[p]), dE00(cand[j], cand[p]));
+    return m;
+  };
+  // start from the candidate farthest from the background for the viewer
+  for (let k = 0; k < n; k++) {
+    let best = -1, bestS = -Infinity;
+    for (let j = 0; j < cand.length; j++) { if (picked.includes(j)) continue; const s = score(j); if (s > bestS) { bestS = s; best = j; } }
+    if (best < 0) break;
+    picked.push(best);
+  }
+  const colours = picked.map(j => cand[j]);
+  const audit = auditColours(colours, M, colours.map(() => small));
+  const typical = auditColours(colours, I3, colours.map(() => small));
+  return { colours, worstYou: audit.worst, worstTypical: typical.worst, audit };
+}
+
+// ---------------------------------------------------------------- exports
+export function exportPalette(hexes, name = "clashlens") {
+  const list = hexes.map(h => h.toUpperCase());
+  const css = ":root {\n" + list.map((h, i) => `  --${name}-${i + 1}: ${h};`).join("\n") + "\n}";
+  const mpl = "from cycler import cycler\nimport matplotlib.pyplot as plt\n\n" +
+    `${name.toUpperCase()} = [${list.map(h => `"${h}"`).join(", ")}]\n` +
+    `plt.rcParams["axes.prop_cycle"] = cycler(color=${name.toUpperCase()})`;
+  // Excel/Office theme colour scheme: accent1..accent6 only (Office limit).
+  const acc = list.slice(0, 6);
+  while (acc.length < 6) acc.push(list[acc.length % list.length] || "#808080");
+  const excel = `<a:clrScheme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ClashLens">\n` +
+    `  <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>\n  <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>\n` +
+    `  <a:dk2><a:srgbClr val="44546A"/></a:dk2>\n  <a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>\n` +
+    acc.map((h, i) => `  <a:accent${i + 1}><a:srgbClr val="${h.slice(1)}"/></a:accent${i + 1}>`).join("\n") +
+    `\n  <a:hlink><a:srgbClr val="0563C1"/></a:hlink>\n  <a:folHlink><a:srgbClr val="954F72"/></a:folHlink>\n</a:clrScheme>`;
+  return { hex: list.join(" "), css, matplotlib: mpl, excel, excelNote: list.length > 6 ? "Office themes hold 6 accent colours; only the first 6 are included." : "" };
 }
