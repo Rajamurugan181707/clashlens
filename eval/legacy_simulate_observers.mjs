@@ -1,3 +1,5 @@
+// LEGACY (v1.0): kept for reference only. Superseded by eval/run_all.mjs, which
+// uses fixed seeds, a mismatched observer model, retest and ablations.
 // How well does the adaptive test recover a person's colour vision?
 // Simulated people deliberately differ from the model: off-grid severity and
 // threshold, steeper psychometric slope, more guessing.
@@ -85,4 +87,4 @@ let atp = 0, afp = 0, afn = 0;   // adaptive @20 restricted to people with CVD, 
 console.log(`baseline (CVD people only) assume full deutan: recall ${(100*bD.recall).toFixed(1)}% precision ${(100*bD.precision).toFixed(1)}%`);
 console.log(`baseline assume typical vision: recall ${(100*bT.recall).toFixed(1)}%`);
 const agD = 0, agN = 1, agT = 0;
-writeFileSync("site/eval.json", JSON.stringify({ N, truthModel, nPairs: PAIRS.length, baseline: { deutanFull: bD, typical: bT }, ...out }));
+writeFileSync("eval/legacy_eval.json", JSON.stringify({ N, truthModel, nPairs: PAIRS.length, baseline: { deutanFull: bD, typical: bT }, ...out }));
