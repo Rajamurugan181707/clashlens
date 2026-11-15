@@ -1,0 +1,12 @@
+{
+  "name": "clashlens",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-only colour vision screening and chart/palette auditor. No runtime dependencies.",
+  "scripts": {
+    "test": "node --test tests/",
+    "simulate": "node eval/run_all.mjs",
+    "serve": "python3 -m http.server 8611 --directory site"
+  }
+}

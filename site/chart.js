@@ -153,8 +153,10 @@ export function analyseChart(rgba, W, H, M) {
   // An anti-alias blend lies on the line from the background (or another cluster)
   // to a bigger cluster AND is made almost entirely of edge pixels.
   const mix = (A, B, t) => cv.rgbToLab(cv.labToRgb(A).map((v, k) => (1 - t) * v + t * cv.labToRgb(B)[k]));
-  const isBlend = c => c.edgeRatio > 0.7 && cl.some(o => {
-    if (o === c || o.share < c.share || o.edgeRatio > 0.7) return false;
+  // (the parent must be more "interior" than the blend: thin lines are ~0.75 edge,
+  //  their anti-alias fringe ~1.0)
+  const isBlend = c => c.edgeRatio > 0.9 && cl.some(o => {
+    if (o === c || o.share < c.share || o.edgeRatio > c.edgeRatio - 0.1) return false;
     for (const from of [bg, ...cl.filter(q => q !== c && q !== o).map(q => q.lab)])
       for (let t = 0.1; t <= 0.9; t += 0.05) if (cv.dE00(mix(from, o.lab, t), c.lab) < 6) return true;
     return false;

@@ -250,7 +250,8 @@ svg text { fill:#FFFFFF !important; }
   <ol class="steps">
     <li><b>Vision model.</b> Machado, Oliveira &amp; Fernandes (2009) matrices simulate protan, deutan and tritan vision. Strength is set by a
       linear blend between the identity and the full (severity 1.0) matrix. Machado et al. publish tables in 0.1 steps and interpolate between
-      neighbouring tables, so our identity-to-full blend is a simplification of their method. Their tritan model is the least validated part.
+      neighbouring tables, so our identity-to-full blend is a simplification of their method. Their tritan model is the least validated part:
+      unlike the protan and deutan matrices, it is not quite rank 2, so a simulated full tritan still sees about a quarter of the difference along its "invisible" direction.
       Monochromacy collapses colours to luminance. Colour differences use CIEDE2000, checked against the Sharma, Wu &amp; Dalal (2005) test pairs.</li>
     <li><b>Observer model.</b> Each hypothesis is a type, a strength and a threshold: typical, 3 types × 10 strengths, and monochromacy, each with 4 thresholds, 128 in all.
       The chance of spotting the odd square follows a Weibull curve (guess 0.1, lapse 0.03, slope 2) of the chromatic difference that the hypothesis "sees".</li>

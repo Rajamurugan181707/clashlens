@@ -304,6 +304,8 @@ export class AdaptiveTest {
       let c = 0; sevLo = null;
       for (const i of idx) { c += m[i] / z; if (sevLo === null && c >= 0.1) sevLo = this.states[i].sev; if (c >= 0.9) { sevHi = this.states[i].sev; break; } }
       if (!sevHi) sevHi = 1;
+      // the reported range always contains the point estimate
+      sevLo = Math.min(sevLo, sev); sevHi = Math.max(sevHi, sev);
     }
     // chance that the person has any CVD at all (used for "can't be excluded" wording)
     const pAnyCvd = 1 - typeP.normal;
