@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClashLens Colour Check</title>
+<meta name="description" content="A 2-minute adaptive colour-vision test that learns your own colour vision, then shows which chart colours you will mix up and recolours the chart for you.">
+<style>
+:root{
+  --bg:#0A0E13; --bg2:#0F151C; --panel:#141C25; --panel2:#1A242F; --raise:#1F2C39;
+  --line:#25323F; --line2:#35485E;
+  --azure:#3FA7FF; --amber:#FF9F35; --violet:#B07BFF; --cyan:#26D7C8; --gold:#F5D33B; --steel:#4A6076;
+  --disp:"Avenir Next Condensed","HelveticaNeue-CondensedBold","Arial Narrow",system-ui,sans-serif;
+  --body:Charter,"Bitstream Charter","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:#fff;font-family:var(--body);font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 80px}
+header.top{border-bottom:1px solid var(--line);background:var(--bg2)}
+header.top .wrap{padding-top:44px;padding-bottom:30px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+h1,h2,h3{font-family:var(--disp);font-weight:800;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,6vw,56px);line-height:1.02;margin:10px 0 14px}
+h2{font-size:28px;margin:0 0 10px}
+h3{font-size:19px;margin:0 0 6px}
+p{max-width:66ch;margin:0 0 14px}
+section{padding-top:50px}
+.lede{font-size:19px}
+nav.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+nav.jump a{font-family:var(--mono);font-size:12px;text-decoration:none;border:1px solid var(--line2);padding:5px 10px;border-radius:4px;background:var(--raise)}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:18px 0;overflow:hidden}
+.card .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel2);border-bottom:1px solid var(--line);padding:10px 16px}
+.card .hd .t{font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:14px}
+.card .hd .hint{font-family:var(--mono);font-size:11px}
+.card .bd{padding:18px 16px}
+.card .note{border-top:1px solid var(--line);background:#ffffff05;padding:10px 16px;font-size:15px}
+.btn{font-family:var(--disp);font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;background:var(--azure);border:1px solid var(--azure);border-radius:6px;padding:10px 16px;cursor:pointer}
+.btn.ghost{background:var(--raise);border-color:var(--line2)}
+.btn:disabled{opacity:.8;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.patches{display:flex;gap:18px;justify-content:center;margin:22px 0 12px;flex-wrap:wrap}
+.patch{width:min(26vw,140px);height:min(26vw,140px);border-radius:10px;border:3px solid var(--line2);cursor:pointer;padding:0}
+.patch:hover{border-color:#fff}
+.patchlab{display:flex;gap:18px;justify-content:center;font-family:var(--mono);font-size:13px}
+.patchlab span{width:min(26vw,140px);text-align:center}
+.progress{height:8px;background:#ffffff10;border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.progress i{display:block;height:100%;background:var(--azure);width:0;transition:width .3s}
+.mono{font-family:var(--mono);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px}
+.stat{border:1px solid var(--line);background:var(--bg2);border-radius:8px;padding:12px 14px}
+.stat .k{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.stat .v{font-family:var(--disp);font-size:24px;font-weight:800;line-height:1.2;margin-top:4px}
+.stat .u{font-family:var(--mono);font-size:11px}
+.stat.hi{border-color:var(--azure);box-shadow:inset 3px 0 0 var(--azure)}
+.bars{display:grid;grid-template-columns:150px 1fr 56px;gap:6px 10px;align-items:center;font-family:var(--mono);font-size:13px;margin-top:12px}
+.track{height:14px;background:#ffffff0a;border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--azure);transition:width .45s}
+.track i.alt{background:var(--amber)}
+select,input[type=range],textarea{font-family:var(--mono);font-size:14px;background:var(--bg2);color:#fff;border:1px solid var(--line2);border-radius:5px;padding:7px 9px}
+textarea{width:100%;min-height:72px}
+.drop{border:2px dashed var(--line2);border-radius:10px;padding:22px;text-align:center;cursor:pointer}
+.drop:hover,.drop.on{border-color:var(--azure)}
+.imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+@media (max-width:760px){.imgs{grid-template-columns:1fr}}
+.imgs figure{margin:0}
+.imgs canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#000;display:block}
+.imgs figcaption{font-family:var(--mono);font-size:12px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;white-space:nowrap}
+th{background:var(--panel2)}
+.scroll{overflow-x:auto}
+.sw{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #ffffff60;vertical-align:-4px;margin-right:6px}
+.lvl{display:inline-block;padding:1px 7px;border-radius:4px;border:1px solid var(--line2)}
+.lvl.bad{border:2px solid var(--amber)}
+.lvl.mid{border:2px dashed var(--amber)}
+.lvl.ok{border:1px solid var(--cyan)}
+.honest{border:1px solid var(--gold);border-radius:8px;padding:12px 16px;background:#F5D33B0d;margin-top:18px}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.ln{display:inline-block;width:22px;height:0;border-top:3px solid}
+ol.steps{padding-left:22px;max-width:70ch} ol.steps li{margin-bottom:10px}
+footer{border-top:1px solid var(--line);margin-top:60px;padding:20px 0;font-family:var(--mono);font-size:12px}
+.hidden{display:none}
+
+/* legibility: every glyph renders white; colour lives only in marks */
+body, body *, h1, h2, h3, p, li, a, strong, em, th, td, .stat .v, .stat .k, .stat .u, .legend span, figcaption, .mono { color:#FFFFFF !important; }
+svg text { fill:#FFFFFF !important; }
+.btn, .btn * { color:#06121C !important; }
+.btn.ghost, .btn.ghost * { color:#FFFFFF !important; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Data science · Bayesian adaptive testing · accessibility</div>
+  <h1>ClashLens</h1>
+  <p class="lede">Colour-blindness checkers usually assume one "average" deuteranope. Real people differ in type <em>and</em> strength.
+  ClashLens learns <b>your</b> colour vision in about 2 minutes. It then finds the colours in any chart or palette,
+  predicts which ones <b>you</b> will mix up, and recolours them so you can tell them apart.</p>
+  <nav class="jump"><a href="#test">1 · Test my vision</a><a href="#chart">2 · Check a chart</a><a href="#palette">3 · Check a palette</a><a href="#evidence">How accurate is it?</a></nav>
+</div></header>
+
+<main class="wrap">
+
+<section id="test">
+  <h2>1 · Test my colour vision</h2>
+  <p>You'll see three squares. Two are the same colour and one is slightly different. Click the odd one out, or press
+  <b>Can't tell</b>. Each question is chosen to teach the model the most about your eyes. Two of the 22 are easy check
+  questions that make sure your screen and answers are reliable. Turn screen night-mode filters (Night Shift, True Tone) off first.</p>
+  <div class="card">
+    <div class="hd"><span class="t">Which square is different?</span><span class="hint" id="tCount">22 questions</span></div>
+    <div class="bd">
+      <div id="tIntro" class="row"><button class="btn" id="tStart">Start the test</button>
+        <span class="mono">or skip and pick a profile:</span>
+        <select id="preset" aria-label="preset profile"><option value="">choose…</option><option value="normal|0">Typical vision</option><option value="protan|1">Protan, strong</option><option value="protan|0.6">Protan, medium</option><option value="deutan|1">Deutan, strong</option><option value="deutan|0.6">Deutan, medium</option><option value="tritan|1">Tritan, strong</option></select></div>
+      <div id="tRun" class="hidden">
+        <div class="progress"><i id="tBar"></i></div>
+        <div class="patches" id="patches"></div>
+        <div class="patchlab"><span>1</span><span>2</span><span>3</span></div>
+        <div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="tCant">Can't tell</button></div>
+        <p class="mono" style="text-align:center;margin-top:10px">Keys: 1 · 2 · 3 · 0 = can't tell</p>
+      </div>
+      <div id="tResult" class="hidden"></div>
+    </div>
+    <div class="note" id="tNote">Your result is stored only in this browser.</div>
+  </div>
+</section>
+
+<section id="chart">
+  <h2>2 · Check a chart</h2>
+  <p>Drop in a screenshot of any chart (Excel, matplotlib, a dashboard). ClashLens finds the data colours, shows
+  the chart the way your profile sees it, and makes a fixed version you can download. Nothing is uploaded: everything runs in your browser.</p>
+  <div class="card">
+    <div class="hd"><span class="t">Chart audit</span><span class="hint" id="cProfile">profile: typical vision</span></div>
+    <div class="bd">
+      <div class="row"><label class="drop" id="drop" for="file" style="flex:1">Drop a chart image here, or click to choose a file<input type="file" id="file" accept="image/*" class="hidden"></label></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="sample">Try a sample chart</button><button class="btn ghost hidden" id="dl">Download fixed chart</button></div>
+      <div class="imgs hidden" id="imgs">
+        <figure><canvas id="cvOrig"></canvas><figcaption>Original</figcaption></figure>
+        <figure><canvas id="cvSim"></canvas><figcaption id="simCap">As your profile sees it</figcaption></figure>
+        <figure><canvas id="cvFix"></canvas><figcaption>Fixed for you</figcaption></figure>
+      </div>
+      <div id="cOut"></div>
+    </div>
+  </div>
+</section>
+
+<section id="palette">
+  <h2>3 · Check a palette</h2>
+  <p>Paste colour codes, such as your spreadsheet's or dashboard's series colours, separated by spaces or commas.</p>
+  <div class="card">
+    <div class="hd"><span class="t">Palette audit</span><span class="hint">hex codes</span></div>
+    <div class="bd">
+      <textarea id="pal" aria-label="hex colours">#4472C4 #ED7D31 #A5A5A5 #FFC000 #5B9BD5 #70AD47</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="palGo">Check palette</button>
+        <button class="btn ghost" data-p="#4E79A7 #F28E2B #E15759 #76B7B2 #59A14F #EDC948">Tableau 10</button>
+        <button class="btn ghost" data-p="#1F77B4 #FF7F0E #2CA02C #D62728 #9467BD #8C564B">matplotlib</button>
+        <button class="btn ghost" data-p="#D7191C #FDAE61 #A6D96A #1A9641">traffic light</button></div>
+      <div id="palOut" style="margin-top:14px"></div>
+    </div>
+  </div>
+</section>
+
+<section id="evidence">
+  <h2>How accurate is it?</h2>
+  <p>Before trusting it with people, the test was run on <span id="evN">400</span> simulated people. They had all 4 vision types, random
+  strengths and random sharpness thresholds, and they guessed and made mistakes more often than the model assumes.</p>
+  <div class="stats" id="evStats"></div>
+  <div class="card"><div class="hd"><span class="t">Type identified correctly vs number of questions</span><span class="hint">simulated people</span></div>
+    <div class="bd"><svg class="chart" id="evChart" viewBox="0 0 900 300" role="img" aria-label="accuracy chart"></svg>
+      <div class="legend"><span><i class="ln" style="border-color:var(--azure)"></i>Adaptive questions (ClashLens)</span><span><i class="ln" style="border-color:var(--amber);border-top-style:dashed"></i>Random questions</span></div></div>
+    <div class="note">Very mild cases (strength under 0.4) are often called typical vision. Those people's colour clashes are also mild,
+      which is why the chart-pair numbers above stay high.</div></div>
+  <div class="card"><div class="hd"><span class="t">Accuracy by strength of colour blindness (20 questions)</span></div>
+    <div class="bd"><div class="bars" id="evBands"></div></div></div>
+  <h3 style="margin-top:28px">How it works</h3>
+  <ol class="steps">
+    <li><b>Vision model.</b> Machado et al. (2009) matrices simulate protan, deutan and tritan vision, with strength blended from 0.1 to 1.0.
+      Colour differences use CIEDE2000, checked against the published Sharma test pairs (largest error 0.00004).</li>
+    <li><b>Observer model.</b> Each hypothesis is a type, a strength and a threshold, 124 in all. The chance of spotting the odd square
+      follows a Weibull psychometric curve of the difference that this hypothesis "sees".</li>
+    <li><b>Adaptive testing.</b> The next pair of colours is the one with the highest expected information gain about your type and strength.
+      Pairs are cut along each type's confusion line, plus random-direction pairs that pin down your general sharpness.</li>
+    <li><b>Chart audit.</b> k-means clustering in CIELAB finds the chart's colours. Greys and the background stay as they are, and every pair of data
+      colours is scored under your profile: under 6 ΔE00 = look the same, 6–12 = hard to tell apart.</li>
+    <li><b>Repair.</b> A greedy search keeps colours that are already clear. For the others, it picks colours that maximise the smallest difference
+      for <em>both</em> you and typical vision, and stays near the original hue. Pixels move by the same CIELAB shift, so anti-aliased edges stay smooth.</li>
+  </ol>
+  <div class="honest"><b>Limits.</b> The accuracy numbers come from simulated people, not a clinical study. Screens differ, so a result here
+    is not a medical diagnosis. Partial strengths use a linear blend toward the full Machado matrix, an approximation. The next step for a
+    conference paper is a user study that compares ClashLens with an anomaloscope or the Cambridge Colour Test.</div>
+</section>
+</main>
+<footer><div class="wrap">ClashLens · runs entirely in your browser · nothing you test or upload leaves this page</div></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
