@@ -1,6 +1,6 @@
 # ClashLens: personal colour vision screening and chart colour check
 
-**Live:** https://clashlens.vercel.app
+**Live:** https://clashlens-beta.vercel.app
 
 ClashLens is a browser-only **screening and design aid**, not a medical diagnosis. It has four parts:
 
@@ -25,7 +25,7 @@ Everything runs in the browser. There is no server, no analytics and no external
 npm test             # 25 unit tests
 npm run simulate     # all simulations, about 50 s, deterministic
 npm run serve        # http://localhost:8611
-npx -y vercel deploy --prod --cwd site
+git push origin main   # Vercel deploys site/ automatically
 ```
 
 See `CHANGELOG.md` for the v1.1.0 changes and `docs/REPRODUCIBILITY.md` for the seeds.
