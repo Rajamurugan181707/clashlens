@@ -62,7 +62,7 @@ export const LANGS = {
     "lvl.clear": "clear",
 
     // chart
-    "chart.drop": "Drop a chart image here, or press Enter / click to choose a file",
+    "chart.drop": "Drop or paste a chart image here, or press Enter / click to choose a file",
     "chart.sample": "Try a sample chart",
     "chart.download": "Download fixed chart",
     "chart.profile": "profile: {p}",
@@ -70,7 +70,7 @@ export const LANGS = {
     "chart.you": "As your profile sees it ({p})",
     "chart.fixed": "Fixed for you",
     "chart.notFixed": "Not recoloured (see warnings)",
-    "chart.views": "Four standard views (strength 10/10)",
+    "chart.views": "Standard views (colour types at strength 10/10, plus greyscale)",
     "chart.err.size": "This file is {mb} MB. The limit is 25 MB. Please use a smaller screenshot.",
     "chart.err.type": "This file type ({t}) is not an image the browser can read. Use PNG, JPEG, WebP or GIF.",
     "chart.err.decode": "The browser could not read this image. It may be damaged or in a format such as HEIC or TIFF. Save it as PNG or JPEG and try again.",

@@ -145,6 +145,7 @@ function showResult(p) {
   if (mild && p.source === "test") notes.push(t("res.mildNote", { p: Math.round(100 * (p.pAnyCvd ?? 0)) + "%" }));
   if (p.type === "mono") notes.push(t("res.monoNote"));
   notes.push(t("res.notMedical"));
+  r.classList.add("animate__animated", "animate__slideInUp");
   r.innerHTML = `
     <div class="stats">
       <div class="stat hi"><div class="k">${esc(t("res.vision"))}</div><div class="v">${esc(typeName(p.type))}</div><div class="u">${esc(src)}</div></div>
@@ -214,6 +215,10 @@ const drop = $("#drop");
 drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("on"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("on"));
 drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("on"); loadFile(e.dataTransfer.files[0]); });
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
+  if (f) { e.preventDefault(); loadFile(f); $("#chart").scrollIntoView(); }
+});
 $("#sample").onclick = () => { const c = sampleChart(); lastImage = c; runChart(c); };
 
 function sampleChart() {
@@ -250,7 +255,7 @@ function runChart(img) {
   const s2 = Math.min(1, 480 / W), W2 = Math.max(1, Math.round(W * s2)), H2 = Math.max(1, Math.round(H * s2));
   const small = document.createElement("canvas"); small.width = W2; small.height = H2; small.getContext("2d").drawImage(co, 0, 0, W2, H2);
   const rgba2 = small.getContext("2d").getImageData(0, 0, W2, H2).data;
-  [["#vNormal", "normal"], ["#vProtan", "protan"], ["#vDeutan", "deutan"], ["#vTritan", "tritan"]].forEach(([id, ty]) =>
+  [["#vNormal", "normal"], ["#vProtan", "protan"], ["#vDeutan", "deutan"], ["#vTritan", "tritan"], ["#vGrey", "mono"]].forEach(([id, ty]) =>
     drawTo($(id), ch.renderSim(rgba2, W2, H2, cv.cvdMatrix(ty, ty === "normal" ? 0 : 1)), W2, H2));
   if (fixedURL) { URL.revokeObjectURL(fixedURL); fixedURL = null; }
   $("#dl").classList.add("hidden");
@@ -329,10 +334,24 @@ function runPalette() {
   const repaired = cv.repairPalette(cols, Mx, [[12, 0, -2]]);
   const after = cv.auditColours(repaired, Mx);
   const newHex = repaired.map(c => cv.rgbToHex(cv.labToRgb(c)));
-  $("#palOut").innerHTML = badNote + `<p class="mono">${esc(t("pal.checkedFor", { p: profName(profile) }))}</p>` + reportHTML(cols, audit, repaired, after, null) +
+  $("#palOut").innerHTML = badNote + `<p class="mono">${esc(t("pal.checkedFor", { p: profName(profile) }))}</p>` + reportHTML(cols, audit, repaired, after, null) + contrastHTML(hexes) +
     (after.risky > 0 || cols.length > 8 ? `<p class="warn"><b>Add a second cue.</b> ${esc(t("chart.redundancy"))}</p>` : "") + exportBlock(newHex, "palExp");
   bindExport("palExp", newHex);
 }
+function contrastHTML(rgbs) {
+  const cell = (c, bg) => { const n = cv.contrast(c, bg); return `<td>${n.toFixed(2)}:1 ${n >= 3 ? "pass" : "fail"}</td>`; };
+  return `<h3 style="margin-top:18px">Contrast against the background (WCAG 1.4.11, needs 3:1)</h3><div class="scroll"><table><tr><th scope="col">Colour</th><th scope="col">On white</th><th scope="col">On black</th></tr>${
+    rgbs.map(c => `<tr><td><i class="sw" style="background:${cv.rgbToHex(c)}"></i>${cv.rgbToHex(c)}</td>${cell(c, [1, 1, 1])}${cell(c, [0, 0, 0])}</tr>`).join("")}</table></div>`;
+}
+$("#share").onclick = () => {
+  const hexes = $("#pal").value.split(/[\s,;]+/).map(cv.hexToRgb).filter(Boolean).map(c => cv.rgbToHex(c).slice(1));
+  if (!hexes.length) return;
+  history.replaceState(null, "", "#p=" + hexes.join("-"));
+  navigator.clipboard?.writeText(location.href);
+  $("#share").textContent = "Link is in the address bar";
+};
+const shared = /^#p=([0-9a-f]{6}(?:-[0-9a-f]{6}){0,31})$/i.exec(location.hash);
+if (shared) $("#pal").value = shared[1].split("-").map(h => "#" + h).join(" ");
 $("#palGo").onclick = runPalette;
 document.querySelectorAll("[data-p]").forEach(b => (b.onclick = () => { $("#pal").value = b.dataset.p; runPalette(); }));
 
@@ -368,14 +387,14 @@ fetch("eval.json").then(r => r.json()).then(E => {
   const W = 900, H = 300, L = 56, Rr = 14, T = 14, B = 40, xs = E.curves.adaptive.map(o => o.trials);
   const x = v => L + (W - L - Rr) * (v - xs[0]) / (xs[xs.length - 1] - xs[0]), y = v => T + (H - T - B) * (1 - v);
   let g = "";
-  for (let v = 0; v <= 1.0001; v += 0.25) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#25323F"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11">${Math.round(100 * v)}%</text>`;
+  for (let v = 0; v <= 1.0001; v += 0.25) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#352D47"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11">${Math.round(100 * v)}%</text>`;
   xs.forEach(q => (g += `<text x="${x(q)}" y="${H - B + 18}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11">${q}</text>`));
   g += `<text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11">questions answered</text>`;
   const line = (arr, col, dash, mk) => {
     g += `<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash ? `stroke-dasharray="${dash}"` : ""} points="${arr.map(o => `${x(o.trials)},${y(o.typeAccuracy)}`).join(" ")}"/>`;
     arr.forEach(o => (g += mk === "c" ? `<circle cx="${x(o.trials)}" cy="${y(o.typeAccuracy)}" r="4" fill="${col}"><title>${o.trials} questions: ${P(o.typeAccuracy)}</title></circle>` : `<rect x="${x(o.trials) - 4}" y="${y(o.typeAccuracy) - 4}" width="8" height="8" fill="${col}"><title>${o.trials} questions: ${P(o.typeAccuracy)}</title></rect>`));
   };
-  line(E.curves.adaptive, "#3FA7FF", null, "c"); line(E.curves.random, "#FF9F35", "6 4", "s");
+  line(E.curves.adaptive, "#4EE6C1", null, "c"); line(E.curves.random, "#FFB454", "6 4", "s");
   $("#evChart").innerHTML = g;
   // bands
   const bands = ["typical", "mild (<0.4)", "moderate", "strong (>=0.7)", "mono"];
@@ -403,3 +422,4 @@ fetch("eval.json").then(r => r.json()).then(E => {
 saveProfile(profile, { persist: false });
 if (profile.source !== "default") showResult(profile);
 else $("#tNote").textContent = t("test.noteDefault");
+if (shared) $("#palette").scrollIntoView();

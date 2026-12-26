@@ -1,6 +1,6 @@
 # ClashLens: personal colour vision screening and chart colour check
 
-**Live:** https://clashlens.netlify.app (Netlify site id `327114d9-21c3-4f14-a414-fb1c84a21c46`)
+**Live:** https://clashlens.vercel.app
 
 ClashLens is a browser-only **screening and design aid**, not a medical diagnosis. It has four parts:
 
@@ -9,7 +9,7 @@ ClashLens is a browser-only **screening and design aid**, not a medical diagnosi
 3. **Palette audit**, with exports as hex, CSS variables, matplotlib and Excel theme XML.
 4. **Safe palette generator** for the user's profile and typical vision.
 
-Everything runs in the browser. There is no server, no analytics and no external fonts or scripts.
+Everything runs in the browser. There is no server, no analytics and no external fonts or scripts. Vanta.js, three.js and Animate.css (all MIT) are vendored in `site/vendor/`.
 
 | File | Role |
 |---|---|
@@ -22,10 +22,10 @@ Everything runs in the browser. There is no server, no analytics and no external
 | `docs/` | Reproducibility, comparison plan, user-study protocol, simulation results |
 
 ```bash
-npm test             # 24 unit tests
+npm test             # 25 unit tests
 npm run simulate     # all simulations, about 50 s, deterministic
 npm run serve        # http://localhost:8611
-npx -y netlify-cli deploy --prod --dir site --site 327114d9-21c3-4f14-a414-fb1c84a21c46 --no-build
+npx -y vercel deploy --prod --cwd site
 ```
 
 See `CHANGELOG.md` for the v1.1.0 changes and `docs/REPRODUCIBILITY.md` for the seeds.

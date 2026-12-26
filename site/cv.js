@@ -38,6 +38,12 @@ export function labToLin([L, a, b]) {
   ];
 }
 export const rgbToLab = rgb => linToLab(rgb.map(toLin));
+// WCAG 2.x contrast ratio between two sRGB colours (1 to 21).
+export function contrast(a, b) {
+  const Y = c => { const [r, g, bl] = c.map(toLin); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+  const [hi, lo] = [Y(a), Y(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
 export const labToRgb = lab => labToLin(lab).map(v => toGam(clamp01(v)));
 export const inGamut = lab => labToLin(lab).every(v => v >= -1e-4 && v <= 1 + 1e-4);
 

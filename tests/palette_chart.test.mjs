@@ -109,3 +109,8 @@ test("simulation runs are reproducible with fixed seeds", () => {
   const a = run(), b = run();
   assert.deepEqual(a.map(e => [e.type, e.sev, e.confidence]), b.map(e => [e.type, e.sev, e.confidence]));
 });
+
+test("WCAG contrast ratio: black/white is 21, same colour is 1", () => {
+  assert.equal(Math.round(cv.contrast([0, 0, 0], [1, 1, 1])), 21);
+  assert.equal(cv.contrast([0.5, 0.2, 0.9], [0.5, 0.2, 0.9]), 1);
+});

@@ -10,7 +10,7 @@ cd clashlens
 npm test            # same as: node --test
 ```
 
-There are 24 tests. They cover:
+There are 25 tests. They cover:
 
 - CIEDE2000 against 20 Sharma, Wu & Dalal (2005) reference pairs
 - colour conversions
