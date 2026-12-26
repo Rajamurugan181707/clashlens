@@ -6,8 +6,8 @@ to view the page locally, any static file server (Python 3 is used below).
 ## 1. Unit tests
 
 ```bash
-cd colour-vision-auditor
-npm test            # same as: node --test tests/
+cd clashlens
+npm test            # same as: node --test
 ```
 
 There are 24 tests. They cover:

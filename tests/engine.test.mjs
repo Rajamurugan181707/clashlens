@@ -1,4 +1,4 @@
-// node --test tests/      (no dependencies; Node 18+)
+// node --test             (no dependencies; Node 18+)
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as cv from "../site/cv.js";
