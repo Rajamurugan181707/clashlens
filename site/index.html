@@ -102,6 +102,34 @@ pre.code{font-family:var(--mono);font-size:12px;background:var(--bg2);border:1px
 .tabs button[aria-selected="true"], .tabs button[aria-selected="true"] *{color:#0B1712 !important}
 footer{border-top:1px solid var(--line);margin-top:60px;padding:20px 0;font-family:var(--mono);font-size:12px}
 .hidden{display:none}
+/* polish */
+html{scroll-behavior:smooth}
+section{scroll-margin-top:64px}
+p,li{text-wrap:pretty}
+.stat .v,#tCount,.bars{font-variant-numeric:tabular-nums}
+nav.dock{position:sticky;top:0;z-index:9;margin:0;padding:10px max(16px,calc((100% - 948px)/2));background:#17121fe6;backdrop-filter:blur(12px);box-shadow:0 8px 24px #0005}
+nav.jump.dock a{display:inline-flex;align-items:center;min-height:40px;white-space:nowrap;border-radius:20px;padding:0 14px;transition:background-color .2s,border-color .2s,transform .15s}
+nav.dock a:hover{border-color:var(--accent)}
+nav.dock a:active,.btn:not(:disabled):active{transform:scale(.96)}
+nav.dock a[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:#0B1712 !important}
+.btn{min-height:40px;border-radius:10px}
+.card{border-radius:18px}
+.stat{border-radius:12px;box-shadow:0 1px 2px #0008,0 8px 20px #0004;transition:transform .2s,box-shadow .2s}
+.stat:hover{transform:perspective(600px) rotateX(5deg) translateY(-3px);box-shadow:0 2px 4px #0008,0 16px 34px #0007}
+@media (max-width:640px){nav.dock{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}}
+h2::after{content:"";display:block;width:56px;height:4px;border-radius:2px;margin-top:8px;background:linear-gradient(90deg,var(--accent),var(--violet),var(--amber))}
+.progressline{position:fixed;inset:0 0 auto 0;height:3px;z-index:11;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--accent),var(--violet),var(--amber))}
+@supports (animation-timeline:view()){
+  @media (prefers-reduced-motion:no-preference){
+    .progressline{animation:grow linear both;animation-timeline:scroll()}
+    main>section:not(#test){animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 220px}
+  }
+}
+@keyframes grow{to{transform:scaleX(1)}}
+@keyframes rise{from{transform:translateY(36px)}to{transform:none}}
+.still .progressline{display:none}
+.still main>section{animation:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.stat,.stat:hover,nav.dock a{transition:none;transform:none}}
 header.top{position:relative}
 header.top .wrap{position:relative;z-index:1}
 header.top p,header.top h1,header.top .eyebrow{text-shadow:0 0 8px #100C16,0 0 3px #100C16}
@@ -134,9 +162,11 @@ svg text { fill:#FFFFFF !important; }
   <p class="lede">Many colour vision deficiency (CVD) simulators let you pick a type, but they don't learn how strong <em>your</em> deficiency is.
   ClashLens estimates your own type and strength in about 2 minutes. It then finds the colours in a chart or palette,
   predicts which ones you may mix up, and suggests or applies a fix. It is a screening and design aid, not a medical diagnosis.</p>
-  <nav class="jump" aria-label="Sections"><a href="#test">1 · Test my vision</a><a href="#chart">2 · Check a chart</a><a href="#palette">3 · Check a palette</a><a href="#generate">4 · Make a palette</a><a href="#evidence">How accurate is it?</a><a href="#privacy">Privacy &amp; ethics</a></nav>
+
   <button class="btn ghost" id="motion" aria-pressed="false" style="margin-top:14px">Pause motion</button>
 </div></header>
+<nav class="jump dock" aria-label="Sections"><a href="#test">1 · Test my vision</a><a href="#chart">2 · Check a chart</a><a href="#palette">3 · Check a palette</a><a href="#generate">4 · Make a palette</a><a href="#evidence">How accurate is it?</a><a href="#privacy">Privacy &amp; ethics</a></nav>
+<div class="progressline" aria-hidden="true"></div>
 
 <main class="wrap" id="main">
 

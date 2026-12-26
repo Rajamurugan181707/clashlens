@@ -16,6 +16,13 @@ function sync() {
     } catch (e) { fx = null; } // no WebGL: the flat header stays
   } else if (!on && fx) { fx.destroy(); fx = null; }
 }
+// highlight the section being read in the sticky nav
+const links = [...document.querySelectorAll("nav.dock a")];
+const spy = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) links.forEach(a => a.setAttribute("aria-current", a.hash === "#" + e.target.id));
+}), { rootMargin: "-40% 0px -55% 0px" });
+document.querySelectorAll("main > section").forEach(s => spy.observe(s));
+
 btn.hidden = reduced.matches;
 btn.onclick = () => { paused = !paused; btn.textContent = paused ? "Play motion" : "Pause motion"; btn.setAttribute("aria-pressed", paused); sync(); };
 new MutationObserver(sync).observe(run, { attributes: true, attributeFilter: ["class"] });

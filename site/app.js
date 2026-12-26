@@ -317,7 +317,7 @@ function bindExport(id, hexes) {
     document.querySelectorAll(`#${id}-tabs button`).forEach(b => b.setAttribute("aria-selected", b.dataset.k === k));
   };
   document.querySelectorAll(`#${id}-tabs button`).forEach(b => (b.onclick = () => show(b.dataset.k)));
-  $(`#${id}-copy`).onclick = () => { navigator.clipboard && navigator.clipboard.writeText(ex[cur]); $(`#${id}-copy`).textContent = t("exp.copied"); };
+  $(`#${id}-copy`).onclick = () => { navigator.clipboard?.writeText(ex[cur]).then(() => { $(`#${id}-copy`).textContent = t("exp.copied"); }).catch(() => {}); };
   $(`#${id}-dl`).onclick = () => downloadText(`clashlens-palette-${cur}.txt`, ex[cur]);
   show("hex");
 }
@@ -347,7 +347,7 @@ $("#share").onclick = () => {
   const hexes = $("#pal").value.split(/[\s,;]+/).map(cv.hexToRgb).filter(Boolean).map(c => cv.rgbToHex(c).slice(1));
   if (!hexes.length) return;
   history.replaceState(null, "", "#p=" + hexes.join("-"));
-  navigator.clipboard?.writeText(location.href);
+  navigator.clipboard?.writeText(location.href).catch(() => {}); // the address bar already holds the link
   $("#share").textContent = "Link is in the address bar";
 };
 const shared = /^#p=([0-9a-f]{6}(?:-[0-9a-f]{6}){0,31})$/i.exec(location.hash);
